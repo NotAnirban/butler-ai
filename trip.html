@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RoamCrafter — AI Trip Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue", sans-serif; }
+    .glass { background: rgba(255,255,255,0.65); backdrop-filter: blur(10px); }
+    .chip  { padding:.45rem .9rem; border-radius:9999px; border:1px solid rgb(226 232 240); cursor:pointer; user-select:none; }
+    .chip.active { background:#f43f5e; color:white; border-color:#f43f5e; }
+    .btn   { padding:.7rem 1rem; border-radius:.9rem; font-weight:600; }
+    .pill  { padding:.25rem .6rem; border-radius:9999px; border:1px solid rgb(226 232 240); font-size:.75rem; }
+    .carousel { display:flex; gap:.5rem; overflow-x:auto; scroll-snap-type:x mandatory; }
+    .carousel > * { scroll-snap-align:start; flex:0 0 auto; }
+    a.link { text-decoration: underline; }
+    .badge { font-size:.7rem; background:#fee2e2; color:#991b1b; padding:.15rem .45rem; border-radius:.6rem; border:1px solid #fecaca; }
+    .skeleton { background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 37%, #e5e7eb 63%); background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
+    @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-rose-50 via-amber-50 to-sky-50 text-slate-800">
+  <header class="sticky top-0 z-20 glass border-b border-slate-200/60">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-2xl bg-rose-500 grid place-items-center shadow text-white font-black">🧭</div>
+        <h1 class="text-xl sm:text-2xl font-bold">RoamCrafter</h1>
+        <span class="hidden sm:inline text-sm text-slate-500 ml-2">AI-crafted trips, your way</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a class="pill hover:bg-white" href="/">← Back to Buildr.AI</a>
+        <button id="settingsBtn" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-white text-sm">API Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <!-- Query card -->
+    <section class="glass rounded-2xl shadow p-5 border border-slate-200/60">
+      <h2 class="text-lg font-semibold mb-2">Where to?</h2>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Destination (city/region/country)</label>
+          <input id="destInput" class="w-full rounded-xl border border-slate-300 p-3 focus:outline-none focus:ring-2 focus:ring-rose-400" placeholder="e.g., Goa, Kyoto, Paris, Manali">
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Trip length (days)</label>
+          <div id="daysRow" class="carousel px-1 py-1"></div>
+        </div>
+      </div>
+
+      <div class="mt-5">
+        <p class="text-sm font-medium mb-1">Stay budget</p>
+        <div id="budgetRow" class="carousel px-1 py-1"></div>
+      </div>
+
+      <div class="flex items-center justify-between mt-5">
+        <p class="text-xs text-slate-500">Tip: Save your API key in <strong>Settings</strong>. Key stays in your browser.</p>
+        <button id="planBtn" class="btn bg-rose-600 hover:bg-rose-700 text-white">Craft My Trip</button>
+      </div>
+    </section>
+
+    <!-- Plan -->
+    <section id="planSection" class="mt-6 hidden">
+      <h3 class="text-lg font-semibold mb-3">Your trip</h3>
+
+      <div class="glass rounded-2xl shadow p-5 border border-slate-200/60">
+        <div class="flex items-center justify-between">
+          <div>
+            <h4 id="planTitle" class="text-xl font-bold"></h4>
+            <p id="planMeta" class="text-sm text-slate-600 mt-1"></p>
+          </div>
+          <button id="copyBtn" class="pill">Copy plan</button>
+        </div>
+
+        <p id="overview" class="text-sm text-slate-700 mt-3"></p>
+
+        <hr class="my-4"/>
+
+        <div id="dailyPlan" class="space-y-5"></div>
+
+        <hr class="my-4"/>
+
+        <h5 class="font-semibold mb-2">Top places to visit</h5>
+        <div id="attractions" class="grid sm:grid-cols-2 gap-4"></div>
+
+        <hr class="my-4"/>
+
+        <h5 class="font-semibold mb-2">Where to stay</h5>
+        <div id="stays" class="grid sm:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings modal (localStorage) -->
+  <dialog id="settingsModal" class="rounded-2xl p-0 w-full max-w-md border border-slate-200">
+    <form method="dialog" class="glass rounded-2xl p-5 border border-slate-200/60">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold">API Settings</h3>
+        <button class="text-slate-500">✖</button>
+      </div>
+      <p class="text-sm text-slate-600 mb-3">Use OpenRouter or OpenAI — keys are saved only in your browser.</p>
+      <label class="block text-sm font-medium">OpenAI API Key</label>
+      <input id="openaiKey" type="password" placeholder="sk-..." class="w-full rounded-xl border border-slate-300 p-2 mt-1 mb-3"/>
+      <label class="block text-sm font-medium">OpenRouter API Key</label>
+      <input id="openrouterKey" type="password" placeholder="or-..." class="w-full rounded-xl border border-slate-300 p-2 mt-1 mb-4"/>
+      <div class="flex items-center justify-end gap-2">
+        <button id="clearKeys" class="px-3 py-2 rounded-xl border border-slate-300">Clear</button>
+        <button id="saveKeys" class="px-3 py-2 rounded-xl bg-rose-600 text-white">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="max-w-5xl mx-auto px-4 py-10 text-center text-xs text-slate-500">
+    RoamCrafter — for local/dev use only.
+  </footer>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // ---------- Elements ----------
+      const el = (id) => document.getElementById(id);
+      const daysRow = el('daysRow');
+      const budgetRow = el('budgetRow');
+      const planSection = el('planSection');
+      const planTitle = el('planTitle');
+      const planMeta  = el('planMeta');
+      const overview  = el('overview');
+      const dailyPlan = el('dailyPlan');
+      const attractions = el('attractions');
+      const stays = el('stays');
+      const copyBtn = el('copyBtn');
+      const planBtn = el('planBtn');
+
+      // Settings
+      const settingsBtn = el('settingsBtn');
+      const settingsModal = el('settingsModal');
+      const openaiKeyInput = el('openaiKey');
+      const openrouterKeyInput = el('openrouterKey');
+      const saveKeysBtn = el('saveKeys');
+      const clearKeysBtn = el('clearKeys');
+
+      function loadKeys(){ openaiKeyInput.value = localStorage.getItem('OPENAI_KEY') || ''; openrouterKeyInput.value = localStorage.getItem('OPENROUTER_KEY') || ''; }
+      function clientKeys(){ return { openai: localStorage.getItem('OPENAI_KEY') || null, openrouter: localStorage.getItem('OPENROUTER_KEY') || null }; }
+      settingsBtn.addEventListener('click', () => { loadKeys(); settingsModal.showModal(); });
+      saveKeysBtn.addEventListener('click', e => { e.preventDefault(); localStorage.setItem('OPENAI_KEY', openaiKeyInput.value || ''); localStorage.setItem('OPENROUTER_KEY', openrouterKeyInput.value || ''); settingsModal.close(); alert('Saved locally'); });
+      clearKeysBtn.addEventListener('click', e => { e.preventDefault(); localStorage.removeItem('OPENAI_KEY'); localStorage.removeItem('OPENROUTER_KEY'); openaiKeyInput.value = ''; openrouterKeyInput.value = ''; alert('Cleared'); });
+
+      // ---------- Build days and budget chips ----------
+      let chosenDays = 3;
+      for(let d=1; d<=14; d++){
+        const b=document.createElement('button');
+        b.className='chip' + (d===chosenDays?' active':'');
+        b.textContent = d + ' day' + (d>1?'s':'');
+        b.dataset.val = d;
+        b.onclick = () => {
+          chosenDays = parseInt(b.dataset.val,10);
+          [...daysRow.children].forEach(x=>x.classList.remove('active'));
+          b.classList.add('active');
+        };
+        daysRow.appendChild(b);
+      }
+
+      const BUDGETS = [
+        { key:'budget', label:'Budget / Backpacker' },
+        { key:'mid',    label:'Comfort / Mid-range' },
+        { key:'lux',    label:'Premium / Luxury' }
+      ];
+      let chosenBudget = 'mid';
+      BUDGETS.forEach(opt => {
+        const b=document.createElement('button');
+        b.className='chip' + (opt.key===chosenBudget?' active':'');
+        b.textContent = opt.label;
+        b.dataset.val = opt.key;
+        b.onclick = () => {
+          chosenBudget = b.dataset.val;
+          [...budgetRow.children].forEach(x=>x.classList.remove('active'));
+          b.classList.add('active');
+        };
+        budgetRow.appendChild(b);
+      });
+
+      // ---------- Helpers ----------
+      function tripadvisorSearchUrl(name, dest){
+        const q = encodeURIComponent((name||'') + ' ' + (dest||''));
+        return `https://www.tripadvisor.com/Search?q=${q}`;
+      }
+      function safeUrl(u, name, dest){
+        // fixed regex (no stray backslashes)
+        if(!u || !/^https?:\/\/.*/i.test(u)) return tripadvisorSearchUrl(name, dest);
+        try { new URL(u); return u; } catch(e){ return tripadvisorSearchUrl(name, dest); }
+      }
+      async function fetchTAImage(url){
+        try{
+          const res = await fetch('/api/ta_image', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tripadvisor_url: url }) });
+          const data = await res.json();
+          return data && data.image_url ? data.image_url : null;
+        }catch(e){ return null; }
+      }
+
+      // ---------- Request plan ----------
+      planBtn.addEventListener('click', async () => {
+        const dest = (document.getElementById('destInput').value || '').trim();
+        if (!dest){ alert('Please type a destination.'); return; }
+
+        planBtn.disabled = true; planBtn.textContent = 'Crafting…';
+        try{
+          const res = await fetch('/api/trip', {
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({
+              destination: dest,
+              days: chosenDays,
+              budget: chosenBudget,
+              client_keys: clientKeys()
+            })
+          });
+          const data = await res.json();
+          renderPlan(dest, data);
+        }catch(e){
+          alert('Could not craft trip. Check API key in Settings.');
+        }finally{
+          planBtn.disabled = false; planBtn.textContent = 'Craft My Trip';
+        }
+      });
+
+      // ---------- Render ----------
+      function renderPlan(dest, p){
+        if(!p) return;
+        planSection.classList.remove('hidden');
+
+        // Title like: "3-day trip to Paris"
+        const niceTitle = `${p.days || '?'}-day trip to ${p.destination || dest}`.replace(/\s+/g,' ').trim();
+        planTitle.textContent = niceTitle.charAt(0).toUpperCase() + niceTitle.slice(1);
+        planMeta.textContent = `${(p.budgetLabel || p.budget || '—')} • Suggested by RoamCrafter`;
+        overview.textContent = p.overview || '';
+
+        // Daily plan with time-of-day + duration
+        dailyPlan.innerHTML = '';
+        (p.daily_plan||[]).forEach(day => {
+          const wrap=document.createElement('div');
+          const list = (day.activities||[]).map(a => {
+            const url = safeUrl(a.tripadvisor_url, a.name, dest);
+            const tod = a.time_of_day || 'Time';
+            const dur = (typeof a.duration_hours==='number' ? a.duration_hours : parseFloat(a.duration_hours||'')) || '';
+            const durTxt = dur ? `${dur} hr${dur>=2?'s':''}` : '';
+            return `
+              <li>
+                <span class="badge">${tod}${durTxt ? ' • ' + durTxt : ''}</span>
+                <span class="font-medium ml-2">${a.name || 'Place'}</span>
+                ${a.summary ? ` — ${a.summary}` : ''}
+                ${` <a class="link" href="${url}" target="_blank">TripAdvisor</a>`}
+              </li>
+            `;
+          }).join('');
+          wrap.innerHTML = `
+            <h5 class="font-semibold">${day.title || ('Day ' + (day.day || '?'))}</h5>
+            <ul class="list-disc pl-6 space-y-1">${list}</ul>
+          `;
+          dailyPlan.appendChild(wrap);
+        });
+
+        // Attractions with summary + image (fetched via /api/ta_image when possible)
+        attractions.innerHTML = '';
+        (p.attractions||[]).forEach(async att => {
+          const url = safeUrl(att.tripadvisor_url, att.name, dest);
+          const card=document.createElement('div');
+          card.className='glass rounded-2xl shadow p-0 border border-slate-200/60 overflow-hidden';
+          card.innerHTML = `
+            <div class="w-full h-40 skeleton" data-role="imgWrap">
+              <img class="w-full h-40 object-cover hidden" data-role="imgEl" alt="Attraction image">
+            </div>
+            <div class="p-4">
+              <h6 class="font-semibold">${att.name || 'Attraction'}</h6>
+              <p class="text-sm text-slate-700 mt-1">${att.summary || ''}</p>
+              <a class="link text-sm mt-2 inline-block" target="_blank" href="${url}">View on TripAdvisor</a>
+            </div>
+          `;
+          attractions.appendChild(card);
+          // try to load an image
+          const imgWrap = card.querySelector('[data-role="imgWrap"]');
+          const imgEl   = card.querySelector('[data-role="imgEl"]');
+          const imgUrl = await fetchTAImage(url);
+          if (imgUrl){
+            imgEl.src = imgUrl;
+            imgEl.onload = () => { imgWrap.classList.remove('skeleton'); imgEl.classList.remove('hidden'); };
+            imgEl.onerror = () => { imgWrap.style.display='none'; };
+          } else {
+            imgWrap.style.display='none';
+          }
+        });
+
+        // Stays
+        stays.innerHTML = '';
+        (p.stays||[]).forEach(st => {
+          const card=document.createElement('div');
+          card.className='glass rounded-2xl shadow p-4 border border-slate-200/60';
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <h6 class="font-semibold">${st.name || 'Stay'}</h6>
+              <span class="pill text-xs">${(st.type||'').toString()}</span>
+            </div>
+            <p class="text-sm text-slate-700 mt-1">${st.area ? st.area + ' • ' : ''}${st.why || ''}</p>
+            <p class="text-xs text-slate-600 mt-1">${st.rough_price_per_night || ''}</p>
+            <a class="link text-sm mt-2 inline-block" target="_blank" href="${safeUrl(st.tripadvisor_url || st.booking_url, st.name, dest)}">View reviews</a>
+          `;
+          stays.appendChild(card);
+        });
+
+        // Copy plan text
+        copyBtn.onclick = () => {
+          const txt = `
+${planTitle.textContent}
+${planMeta.textContent}
+
+${overview.textContent}
+
+${(p.daily_plan||[]).map(d => `[${d.title || ('Day ' + (d.day||'?'))}]
+${(d.activities||[]).map(a=>{
+  const tod=a.time_of_day||'Time';
+  const dur=(typeof a.duration_hours==='number'?a.duration_hours:parseFloat(a.duration_hours||''))||'';
+  const durTxt=dur?`${dur} hr${dur>=2?'s':''}`:'';
+  const url=safeUrl(a.tripadvisor_url, a.name, dest);
+  return `- ${tod}${durTxt?' • '+durTxt:''}: ${a.name} — ${a.summary} (${url})`;
+}).join('\n')}`).join('\n\n')}
+
+Top places:
+${(p.attractions||[]).map(a=>`- ${a.name}: ${a.summary} (${safeUrl(a.tripadvisor_url, a.name, dest)})`).join('\n')}
+
+Stays:
+${(p.stays||[]).map(s=>`- ${s.name} (${s.type||''}) — ${s.rough_price_per_night||''}: ${s.why||''} (${safeUrl(s.tripadvisor_url||s.booking_url, s.name, dest)})`).join('\n')}
+          `.trim();
+          navigator.clipboard.writeText(txt).then(()=>alert('Trip copied!'));
+        };
+
+        window.scrollTo({top:0, behavior:'smooth'});
+      }
+    });
+  </script>
+</body>
+</html>

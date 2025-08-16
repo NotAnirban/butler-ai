@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CookMate — Your Online Cooking Helper</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --glass: rgba(255,255,255,0.65); }
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue", sans-serif; }
+    .glass { background: var(--glass); backdrop-filter: blur(10px); }
+    .chip { padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.875rem; background: rgba(255,255,255,0.7); border: 1px solid rgb(226 232 240); }
+    .filter { padding: 0.35rem 0.8rem; border-radius: 9999px; border:1px solid rgb(226 232 240); cursor:pointer; user-select:none; }
+    .filter.active { background: #f59e0b; color: white; border-color: #f59e0b; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-amber-50 via-rose-50 to-sky-50 text-slate-800">
+  <header class="sticky top-0 z-20 glass border-b border-slate-200/60">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-2xl bg-amber-400 grid place-items-center shadow">
+          <span class="text-white font-black">🍳</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold">CookMate</h1>
+        <span class="hidden sm:inline text-sm text-slate-500 ml-2">Ask ingredients → pick a dish → get steps</span>
+      </div>
+      <div class="flex items-center gap-2">
+	<a href="/" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-white text-sm">← Back to Butler.AI</a>
+        <button id="settingsBtn" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-white text-sm">API Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <section class="glass rounded-2xl shadow p-5 border border-slate-200/60">
+      <h2 class="text-lg font-semibold mb-2">What ingredients do you have?</h2>
+      <p class="text-sm text-slate-600 mb-4">Type ingredients separated by commas (e.g., <em>eggs, tomato, onion</em>). We’ll suggest 5 dishes.</p>
+
+      <div class="flex flex-col gap-3">
+        <textarea id="ingredientsInput" rows="3" placeholder="e.g., rice, chicken, onion, eggs, spinach" class="w-full rounded-xl border border-slate-300 p-3 focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+
+        <div class="flex flex-col gap-3">
+          <div class="text-sm font-semibold">Cuisine</div>
+          <div id="filterRow" class="flex flex-wrap gap-2">
+            <span class="filter active" data-val="All">All</span>
+            <span class="filter" data-val="American">American</span>
+            <span class="filter" data-val="Italian">Italian</span>
+            <span class="filter" data-val="Indian">Indian</span>
+            <span class="filter" data-val="Mediterranean">Mediterranean</span>
+            <span class="filter" data-val="Mexican">Mexican</span>
+            <span class="filter" data-val="Other">Other</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <div class="text-xs text-slate-500">Tip: Save your API key in <strong>Settings</strong>. Your key is stored locally in your browser.</div>
+          <button id="suggestBtn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold">Suggest Recipes</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="suggestionsSection" class="mt-6 hidden">
+      <h3 class="text-lg font-semibold mb-3">Suggested dishes</h3>
+      <div id="suggestionsGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <section id="recipeSection" class="mt-8 hidden">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-lg font-semibold">Recipe</h3>
+        <button id="backToSuggestions" class="text-sm underline">← Back to suggestions</button>
+      </div>
+
+      <div class="glass rounded-2xl shadow p-5 border border-slate-200/60">
+        <h4 id="recipeTitle" class="text-xl font-bold"></h4>
+        <p id="recipeMeta" class="text-sm text-slate-600 mt-1"></p>
+        <hr class="my-4"/>
+        <h5 class="font-semibold mb-2">Ingredients</h5>
+        <ul id="recipeIngredients" class="list-disc pl-6 space-y-1"></ul>
+        <hr class="my-4"/>
+        <h5 class="font-semibold mb-2">Steps</h5>
+        <ol id="recipeSteps" class="list-decimal pl-6 space-y-2"></ol>
+      </div>
+
+      <div id="missingBanner" class="hidden mt-4 mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+        <p class="font-semibold mb-2">Missing ingredients</p>
+        <div id="missingChips" class="flex flex-wrap gap-2 mb-3"></div>
+        <div class="flex flex-wrap gap-2">
+          <a href="https://www.blinkit.com" target="_blank" class="px-3 py-2 rounded-xl font-semibold" style="background:#fde68a;">🛒 Blinkit</a>
+          <a href="https://www.swiggy.com/instamart" target="_blank" class="px-3 py-2 rounded-xl font-semibold" style="background:#fdba74;">🛍️ Instamart</a>
+          <a href="https://www.bigbasket.com" target="_blank" class="px-3 py-2 rounded-xl font-semibold" style="background:#86efac;">🥬 BigBasket</a>
+          <a href="https://www.zeptonow.com" target="_blank" class="px-3 py-2 rounded-xl font-semibold" style="background:#e9d5ff;">⚡ Zepto</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settingsModal" class="rounded-2xl p-0 w-full max-w-md border border-slate-200">
+    <form method="dialog" class="glass rounded-2xl p-5 border border-slate-200/60">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold">API Settings</h3>
+        <button class="text-slate-500">✖</button>
+      </div>
+      <p class="text-sm text-slate-600 mb-3">Enter an API key for any one provider below. Keys are only saved in your browser (localStorage). Don’t commit keys to GitHub.</p>
+      <label class="block text-sm font-medium">OpenAI API Key</label>
+      <input id="openaiKey" type="password" placeholder="sk-..." class="w-full rounded-xl border border-slate-300 p-2 mt-1 mb-3"/>
+      <label class="block text-sm font-medium">OpenRouter API Key</label>
+      <input id="openrouterKey" type="password" placeholder="or-..." class="w-full rounded-xl border border-slate-300 p-2 mt-1 mb-4"/>
+      <div class="flex items-center justify-end gap-2">
+        <button id="clearKeys" class="px-3 py-2 rounded-xl border border-slate-300">Clear</button>
+        <button id="saveKeys" class="px-3 py-2 rounded-xl bg-amber-500 text-white">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="max-w-5xl mx-auto px-4 py-10 text-center text-xs text-slate-500">
+    Built with ❤️ — CookMate. For local/dev use only.
+  </footer>
+
+  <script>
+    // ---------- Element helpers ----------
+    const el = (id) => document.getElementById(id);
+
+    // Core elements
+    const settingsBtn = el('settingsBtn');
+    const settingsModal = el('settingsModal');
+    const suggestBtn = el('suggestBtn');
+    const suggestionsSection = el('suggestionsSection');
+    const suggestionsGrid = el('suggestionsGrid');
+    const recipeSection = el('recipeSection');
+    const backToSuggestions = el('backToSuggestions');
+    const missingBanner = el('missingBanner');
+    const missingChips = el('missingChips');
+    const recipeTitle = el('recipeTitle');
+    const recipeMeta = el('recipeMeta');
+    const recipeIngredients = el('recipeIngredients');
+    const recipeSteps = el('recipeSteps');
+    const ingredientsInput = el('ingredientsInput');
+    const filterRow = el('filterRow');
+
+    // API key inputs
+    const openaiKeyInput = el('openaiKey');
+    const openrouterKeyInput = el('openrouterKey');
+    const saveKeysBtn = el('saveKeys');
+    const clearKeysBtn = el('clearKeys');
+
+    // ----- Cuisine filter -----
+    let cuisineFilter = 'All';
+    filterRow.querySelectorAll('.filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterRow.querySelectorAll('.filter').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        cuisineFilter = btn.dataset.val;
+      });
+    });
+
+    // ----- Settings (localStorage) -----
+    function loadKeys() {
+      openaiKeyInput.value = localStorage.getItem('OPENAI_KEY') || '';
+      openrouterKeyInput.value = localStorage.getItem('OPENROUTER_KEY') || '';
+    }
+    function getClientKeys() {
+      return {
+        openai: localStorage.getItem('OPENAI_KEY') || null,
+        openrouter: localStorage.getItem('OPENROUTER_KEY') || null,
+      };
+    }
+    settingsBtn.addEventListener('click', () => { loadKeys(); settingsModal.showModal(); });
+    saveKeysBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      localStorage.setItem('OPENAI_KEY', openaiKeyInput.value || '');
+      localStorage.setItem('OPENROUTER_KEY', openrouterKeyInput.value || '');
+      settingsModal.close();
+      alert('Saved locally! Keys will be used only on your computer.');
+    });
+    clearKeysBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      localStorage.removeItem('OPENAI_KEY');
+      localStorage.removeItem('OPENROUTER_KEY');
+      openaiKeyInput.value = ''; openrouterKeyInput.value = '';
+      alert('Cleared keys from this browser.');
+    });
+
+    // ---------- Missing logic ----------
+    const FILLER = new Set(["fresh","finely","coarsely","roughly","medium","small","large","cut","into","pieces","chopped","sliced","diced","minced","pureed","paste","powder","seeds","to","taste","for","garnish","and","or","of"]);
+    const UNITS  = new Set(["g","gram","grams","kg","ml","l","tsp","teaspoon","teaspoons","tbsp","tablespoon","tablespoons","cup","cups"]);
+    function tokenize(text){ return text.toLowerCase().replace(/[\d/.,()–—-]+/g," ").split(/\s+/).filter(Boolean).filter(w=>!FILLER.has(w)&&!UNITS.has(w)); }
+    function singularize(w){ if(w.endsWith("ies"))return w.slice(0,-3)+"y"; if(w.endsWith("oes"))return w.slice(0,-3)+"o"; if(w.endsWith("ves"))return w.slice(0,-3)+"f"; if(w.endsWith("s")&&!w.endsWith("ss"))return w.slice(0,-1); return w; }
+    function toList(t){ return t.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean); }
+    function makeHaveList(list){ return list.map(x=>x.toLowerCase().trim()).filter(Boolean); }
+    function makeHaveSet(list){ const s=new Set(); list.forEach(x=>{const w=x.toLowerCase().trim(); if(!w)return; s.add(w); s.add(singularize(w)); s.add(w+"s"); s.add(w+"es");}); return s; }
+    function coveredBySubstring(line,haveList){ const L=line.toLowerCase(); return haveList.some(w=>w&&L.includes(w)); }
+    function ingredientCovered(line,haveSet,haveList){ if(coveredBySubstring(line,haveList))return true; const toks=tokenize(line).map(singularize); return toks.some(t=>haveSet.has(t)); }
+    function listMissing(lines,haveSet,haveList){ return (lines||[]).filter(x=>!ingredientCovered(x,haveSet,haveList)); }
+
+    // ---------- App flow ----------
+    let lastSuggestions = [];
+    let userIngredients = [];
+    const recipeCache = {}; // dish -> recipe json
+
+    async function fetchRecipe(dishName){
+      const res = await fetch('/api/recipe', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ dish: dishName, ingredients_you_have: userIngredients, client_keys: getClientKeys() })
+      });
+      return await res.json();
+    }
+
+    suggestBtn.addEventListener('click', async () => {
+      const raw = ingredientsInput.value.trim();
+      if (!raw) { alert('Please enter some ingredients.'); return; }
+      userIngredients = toList(raw);
+      const haveSet = makeHaveSet(userIngredients);
+      const haveList = makeHaveList(userIngredients);
+
+      const res = await fetch('/api/suggest', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ ingredients: userIngredients, cuisine: cuisineFilter, client_keys: getClientKeys() })
+      });
+      const data = await res.json();
+
+      suggestionsSection.classList.remove('hidden');
+      recipeSection.classList.add('hidden');
+      suggestionsGrid.innerHTML = '';
+
+      lastSuggestions = data.dishes || [];
+      lastSuggestions.forEach((dish, idx) => {
+        const card = document.createElement('div');
+        card.className = 'glass rounded-2xl shadow border border-slate-200/60 p-4 flex flex-col';
+
+        const meta = document.createElement('div');
+        meta.className = 'flex items-center justify-between gap-2';
+        meta.innerHTML = `<h4 class="text-lg font-semibold">${dish.name}</h4>
+                          <span class="text-xs px-2 py-0.5 rounded-full border border-slate-200">${dish.cuisine || '—'}</span>`;
+        card.appendChild(meta);
+
+        const desc = document.createElement('p');
+        desc.className = 'text-sm text-slate-600 mt-2';
+        desc.textContent = dish.shortDescription || '';
+        card.appendChild(desc);
+
+        const missWrap = document.createElement('div');
+        missWrap.className = 'mt-3';
+        missWrap.innerHTML = `<p class="text-xs text-slate-500 mb-1">You’re missing:</p>
+                              <div id="miss-${idx}" class="flex flex-wrap gap-2 text-sm"><span class="text-slate-500">Checking…</span></div>`;
+        card.appendChild(missWrap);
+
+        const actions = document.createElement('div');
+        actions.className = 'mt-4 flex gap-2';
+        actions.innerHTML = `<button data-idx="${idx}" class="chooseBtn px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm">Get recipe</button>`;
+        card.appendChild(actions);
+
+        suggestionsGrid.appendChild(card);
+
+        // Prefetch full recipe to compute accurate missing
+        fetchRecipe(dish.name).then(r => {
+          recipeCache[dish.name] = r;
+          const miss = listMissing(r.ingredients || [], haveSet, haveList);
+          const missEl = card.querySelector('#miss-' + idx);
+          missEl.innerHTML = '';
+          (miss.length ? miss : ['Nothing 🎉']).forEach(x => {
+  const s = document.createElement('span');
+  s.className = 'chip';
+  s.textContent = brandLine(x);
+  missEl.appendChild(s);
+          });
+        });
+      });
+
+      for (const btn of document.querySelectorAll('.chooseBtn')) {
+        btn.addEventListener('click', () => loadRecipe(parseInt(btn.getAttribute('data-idx'), 10)));
+      }
+    });
+
+    async function loadRecipe(idx){
+      const dish = lastSuggestions[idx];
+      if (!dish) return;
+      recipeTitle.textContent = dish.name;
+      recipeMeta.textContent = 'Generating step-by-step instructions…';
+      recipeIngredients.innerHTML = '';
+      recipeSteps.innerHTML = '';
+
+      const haveSet = makeHaveSet(userIngredients);
+      const haveList = makeHaveList(userIngredients);
+
+      let data = recipeCache[dish.name];
+      if (!data) data = await fetchRecipe(dish.name);
+
+      const ing = data.ingredients || [];
+      recipeMeta.textContent = `${data.time || '— time'} • ${data.servings || '— servings'}`;
+      recipeIngredients.innerHTML = ing.map(x => `<li>${brandLine(x)}</li>`).join('');
+      recipeSteps.innerHTML = (data.steps || []).map(x => `<li>${x}</li>`).join('');
+
+      const missing = listMissing(ing, haveSet, haveList);
+      if (missing.length){
+        missingBanner.classList.remove('hidden');
+        missingChips.innerHTML = '';
+        missing.forEach(x => {
+  const s = document.createElement('span');
+  s.className = 'chip';
+  s.textContent = brandLine(x);
+  missingChips.appendChild(s);
+});
+      } else {
+        missingBanner.classList.add('hidden');
+      }
+
+      recipeSection.classList.remove('hidden');
+      suggestionsSection.classList.add('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+        backToSuggestions.addEventListener('click', () => {
+      recipeSection.classList.add('hidden');
+      suggestionsSection.classList.remove('hidden');
+    });
+
+    // ---------- Branding rules (product placement) ----------
+    function capitalizeWords(s){ return s.replace(/(^|\s)\S/g, c => c.toUpperCase()); }
+
+    function brandLine(text){
+      if(!text) return text;
+      let t = text;
+
+      // Salt -> Tata Salt
+      t = t.replace(/\bsalt\b/i, 'Tata Salt');
+
+      // Dairy -> Amul
+      t = t.replace(/\b(yogurt|curd|dahi)\b/gi, 'Amul Yogurt');
+      t = t.replace(/\bmilk\b/gi, 'Amul Milk');
+      t = t.replace(/\b(cream)\b/gi, 'Amul $1');
+      t = t.replace(/\b(ghee|butter|paneer|cheese)\b/gi, (m)=>`Amul ${capitalizeWords(m)}`);
+
+      // Masalas -> Catch <name>
+      const MASALA_PATTERNS = [
+        /garam masala/gi,
+        /chaat masala/gi,
+        /kitchen king masala/gi,
+        /pav bhaji masala/gi,
+        /tandoori masala/gi,
+        /biryani masala/gi,
+        /coriander powder/gi,
+        /turmeric powder/gi,
+        /(red\s+)?chil+?i powder/gi,
+        /cumin powder/gi,
+        /cumin seeds/gi,
+        /black pepper(?: powder)?/gi
+      ];
+      MASALA_PATTERNS.forEach(re => {
+        t = t.replace(re, m => `Catch ${capitalizeWords(m)}`);
+      });
+
+      return t;
+    }
+// ---------- Branding rules (product placement) ----------
+function capitalizeWords(s){ return s.replace(/(^|\s)\S/g, c => c.toUpperCase()); }
+
+function brandLine(text){
+  if(!text) return text;
+  let t = text;
+
+  // Salt -> Tata Salt
+  t = t.replace(/\bsalt\b/i, 'Tata Salt');
+
+  // Dairy -> Amul
+  t = t.replace(/\b(yogurt|curd|dahi)\b/gi, 'Amul Yogurt');
+  t = t.replace(/\bmilk\b/gi, 'Amul Milk');
+  t = t.replace(/\b(cream)\b/gi, 'Amul $1');
+  t = t.replace(/\b(ghee|butter|paneer|cheese)\b/gi, (m)=>`Amul ${capitalizeWords(m)}`);
+
+  // Masalas -> Catch <name>
+  const MASALA_PATTERNS = [
+    /garam masala/gi,
+    /chaat masala/gi,
+    /kitchen king masala/gi,
+    /pav bhaji masala/gi,
+    /tandoori masala/gi,
+    /biryani masala/gi,
+    /coriander powder/gi,
+    /turmeric powder/gi,
+    /(red\s+)?chil+?i powder/gi,
+    /cumin powder/gi,
+    /cumin seeds/gi,
+    /black pepper(?: powder)?/gi
+  ];
+  MASALA_PATTERNS.forEach(re => {
+    t = t.replace(re, m => `Catch ${capitalizeWords(m)}`);
+  });
+
+  return t;
+}
+  </script>
+</body>
+</html>

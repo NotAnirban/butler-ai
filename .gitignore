@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+
+# Virtual envs
+.venv/
+venv/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log
+
+
+# Node/npm (not used now, but future proof)
+node_modules/
+
+# Python build
+dist/
+build/
